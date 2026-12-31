@@ -50,8 +50,8 @@ new ResizeObserver(()=>{const rect=canvas.getBoundingClientRect();w=rect.width;h
 let drag;canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing'};canvas.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pitch=Math.max(-1.3,Math.min(1.55,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('selected'));draw()};function stop(){drag=null;canvas.style.cursor='grab'}canvas.onpointerup=stop;canvas.onpointercancel=stop;canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1,zoom*Math.exp(-e.deltaY*.001)));draw()};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('selected',x===b));zoom=1;if(b.dataset.view==='top'){yaw=0;pitch=Math.PI/2}else if(b.dataset.view==='front'){yaw=0;pitch=0}else{const view=defaultPerspective();yaw=view.yaw;pitch=view.pitch}draw()});$('#resetView').onclick=()=>document.querySelector('[data-view="perspective"]').click();
 function persist(next){try{localStorage.setItem(key,JSON.stringify(next));saved=next;$('#count').textContent=selectionCount();return true}catch{toast('浏览器存储不可用，请导出方案文件');return false}}
-$('#save').onclick=()=>{ensureFaces();const amount=Number($('#addQuantity').value);if(!Number.isInteger(amount)||amount<1||amount>99){toast('数量请输入 1–99');return}const params=JSON.parse(JSON.stringify(state));const fingerprint=selectionKey(params);const existing=saved.findIndex(item=>item.kind==='selection'&&selectionKey(item.params)===fingerprint);let next=saved.slice();if(existing>=0){next[existing]={...next[existing],quantity:Math.max(1,next[existing].quantity||1)+amount}}else{const modelName=state.presetName||('自定义'+shapeName(state));next.push({id:crypto.randomUUID(),name:modelName+' · '+materialSummary(params),kind:'selection',quantity:amount,shape:shapeName(state),params,createdAt:new Date().toISOString()})}if(persist(next)){toast('已加入我的选择 · '+amount+' 件');$('#addQuantity').value=1}};
-function renderSaved(){const list=$('#savedList');list.replaceChildren();const total=$('#selectionTotal');if(total)total.textContent=saved.length+' 款 · '+selectionCount()+' 件';if(!saved.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='还没有选择，选好型号和颜色后即可添加。';list.append(empty);return}saved.slice().reverse().forEach(item=>{const row=document.createElement('div');row.className='savedCard selectionCard';const info=document.createElement('div');info.className='selectionInfo';const title=document.createElement('strong');title.textContent=item.kind==='selection'?(displayPresetName(item.params)||('自定义'+shapeName(item.params))):item.name;const size=document.createElement('small');size.textContent=((isSJ(item.params)&&item.params.sjPair)||(isSN(item.params)&&item.params.snPair)||(isPE(item.params)&&item.params.pePair)?'镜像双件 · 单件 ':'')+formatModelSize(item.params);const details=document.createElement('p');details.className='selectionMaterials';details.textContent=materialSummary(item.params);const chips=document.createElement('div');chips.className='selectionFaceChips';faceIds(item.params).forEach((id,index)=>{const face=item.params.faces?.[id]||{color:item.params.color,finish:'sand'};const chip=document.createElement('span');const color=document.createElement('i');color.style.background=face.pattern==='ta-original'?'linear-gradient(115deg,'+(item.params.taSplitColors?.base||'#121212')+' 55%,'+(item.params.taSplitColors?.tip||'#f5f5f5')+' 55%)':face.color;chip.append(color,document.createTextNode(String.fromCharCode(65+index)+' 面'));chips.append(chip)});info.append(title,size,details,chips);const actions=document.createElement('div');actions.className='selectionActions';const quantity=document.createElement('div');quantity.className='quantityStepper';const minus=document.createElement('button');minus.type='button';minus.textContent='−';minus.setAttribute('aria-label','减少 '+title.textContent+' 数量');const value=document.createElement('span');value.textContent=Math.max(1,item.quantity||1);const plus=document.createElement('button');plus.type='button';plus.textContent='＋';plus.setAttribute('aria-label','增加 '+title.textContent+' 数量');minus.disabled=Number(value.textContent)<=1;const change=delta=>{const next=saved.map(x=>x.id===item.id?{...x,quantity:Math.max(1,(x.quantity||1)+delta)}:x);if(persist(next))renderSaved()};minus.onclick=()=>change(-1);plus.onclick=()=>change(1);quantity.append(minus,value,plus);const buttons=document.createElement('div');const load=document.createElement('button');load.textContent='继续编辑';load.onclick=()=>{state=JSON.parse(JSON.stringify(item.params));restorePresetSelection();selectedFace=0;updateGeometryUI();sync();$('#saved').close()};const remove=document.createElement('button');remove.textContent='移除';remove.onclick=()=>{if(persist(saved.filter(x=>x.id!==item.id)))renderSaved()};buttons.append(load,remove);actions.append(quantity,buttons);row.append(info,actions);list.append(row)})}
+$('#save').onclick=()=>{ensureFaces();const amount=Number($('#addQuantity').value);if(!Number.isInteger(amount)||amount<1||amount>99){toast('数量请输入 1–99');return}const params=JSON.parse(JSON.stringify(state));const fingerprint=selectionKey(params);const existing=saved.findIndex(item=>item.kind==='selection'&&selectionKey(item.params)===fingerprint);let next=saved.slice();if(existing>=0){next[existing]={...next[existing],quantity:Math.max(1,next[existing].quantity||1)+amount}}else{const modelName=state.presetName||('自定义'+shapeName(state));next.push({id:crypto.randomUUID(),name:modelName+' · '+materialSummary(params),kind:'selection',quantity:amount,sourceModel:setupPresetModels.selection,shape:shapeName(state),params,createdAt:new Date().toISOString()})}if(persist(next)){toast('已加入我的选择 · '+amount+(piecesPerUnit(params)>1?' 组':' 件'));$('#addQuantity').value=1}};
+function renderSaved(){selectionDialog.openList()}
 
 $('#library').onclick=()=>{renderSaved();$('#saved').showModal()};$('#close').onclick=()=>$('#saved').close();$('#export').onclick=()=>{const data={version:1,name:$('#name').value.trim()||'三角锥方案',shape:'triangular-pyramid',units:'cm',parameters:{...state,faces:state.faces.map(f=>({...f,standardColor:standardPalette.find(c=>c[2]===f.color)?.slice(0,2)||null,englishColorName:standardPalette.find(c=>c[2]===f.color)?.[3]||null}))},geometry:getShell(),construction:{bottom:'open',thicknessCm:state.thickness,edgeRadiusCm:standardEdgeRadius(state),edgeStyle:'uniform-relative-roundover',edgeToBaseRatio:0.0095,method:'rounded hollow preview mesh'},note:'造型与配色沟通方案；生产前需确认结构与安装。'};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='matter-triangle-design.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出参数与三维顶点文件')};
 setupMaterials();setupShellView();setupGL();setupLayout();setupRotationControls();setupPresetModels();setupEquilateralBase();setupApexCenter();setupQuickSelection();sync();setupBilingualLabels();setupGeometrySelection();
@@ -76,8 +76,10 @@ for(let i=0;i<N;i++)for(let j=0;j<N-i;j++)for(let inner=0;inner<2;inner++){const
 for(let i=0;i<N;i++){const a=maps[0].get(i+',0'),b=maps[0].get((i+1)+',0'),c=maps[1].get(i+',0'),d=maps[1].get((i+1)+',0');face([a,c,b],id,false,true);face([b,c,d],id,false,true)}}
 buildSingleShell.key=cacheKey;buildSingleShell.data={vertices,faces,normals:vertices.map((p,index)=>{const inner=index%2===1;const vals=planes.map((q,i)=>dot(q.n,p)-q.d+(inner&&i!==0?thick:0));const max=Math.max(...vals);const weights=vals.map(v=>Math.exp((v-max)/radius));return unit([0,1,2].map(k=>planes.reduce((a,q,i)=>a+q.n[k]*weights[i],0))).map(v=>inner?-v:v)})};return buildSingleShell.data;}
 
-function setupGL(){if(!gl){toast('当前浏览器不支持三维渲染');return}function shader(type,source){const q=gl.createShader(type);gl.shaderSource(q,source);gl.compileShader(q);if(!gl.getShaderParameter(q,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(q));return q}const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec3 position;attribute vec3 normal;attribute vec3 color;attribute float material;varying vec3 n;varying vec3 col;varying vec3 p;varying float mat;uniform vec4 view;uniform vec2 size;uniform vec3 pivot;uniform vec2 stageOffset;uniform float ftView;void main(){vec3 local=position-pivot;float cy=cos(view.x),sy=sin(view.x),cp=cos(view.y),sp=sin(view.y);float a=local.x*cy-local.y*sy;float b=local.x*sy+local.y*cy;float sc=min(size.x/215.,size.y/165.)*view.z;gl_Position=vec4(a*sc*2./size.x+stageOffset.x,(mix(-b,b,ftView)*sp+local.z*cp)*sc*2./size.y+stageOffset.y,-(mix(b,-b,ftView)*cp+local.z*sp)/400.,1.);n=normal;col=color;p=position;mat=material;}'));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,'precision highp float;varying vec3 n;varying vec3 col;varying vec3 p;varying float mat;uniform float squareShape;uniform float riShape;uniform float freeQuadShape;uniform float toShape;uniform vec3 quadViewDirection;uniform vec3 quadRidgeBase[4];uniform vec3 quadRidgeApex;uniform float quadRidgeWidth;uniform vec2 baseSize;uniform float patternSlope;uniform vec3 basePatternColor;uniform vec3 tipPatternColor;float noise(vec3 x){return fract(sin(dot(x,vec3(12.9898,78.233,37.719)))*43758.5453);}float ridgeDistance(vec3 q,vec3 a,vec3 b){vec3 e=b-a;float t=clamp(dot(q-a,e)/max(dot(e,e),.00001),0.,1.);return length(q-a-e*t);}void main(){vec3 nn=normalize(n);float diff=max(dot(nn,normalize(vec3(-.4,-.6,1.))),0.);float squareDiff=max(dot(nn,normalize(vec3(-.8,-.6,.45))),0.);float shade=mix(.80+.20*diff,.60+.40*squareDiff,squareShape);float riDiffuse=max(dot(nn,normalize(vec3(-.45,-.9,.22))),0.);shade=mix(shade,.58+.42*riDiffuse,riShape);shade=mix(shade,.89+.12*dot(nn,normalize(vec3(-.99,.14,.45)))+.035*max(dot(nn,normalize(vec3(.4,-.5,.8))),0.),freeQuadShape);shade=mix(shade,.77+.135*dot(nn,normalize(vec3(-.95,-.3,.42)))+.02*dot(nn,normalize(vec3(.7,.35,.8))),toShape);vec3 base=col;float surfaceMat=mat;if(mat>2.5){surfaceMat=mat-3.;float px=p.x/baseSize.x+.5;float py=p.y/baseSize.y+.5;base=py>(.62+patternSlope*(px-.5))?tipPatternColor:basePatternColor;}if(surfaceMat>1.5){float grain=sin(p.x*2.+sin(p.y*.14)*2.+sin(p.x*.08+p.y*.11)*3.);base*=.99+.012*grain;shade=mix(.90+.10*diff,.91+.09*dot(nn,normalize(vec3(-.99,.14,.45)))+.025*max(dot(nn,normalize(vec3(.4,-.5,.8))),0.),freeQuadShape);}else if(surfaceMat>.5){base*=surfaceMat<.9?(.985+.03*noise(p*52.5)):(.97+.06*noise(p*35.));}float sheen=(surfaceMat<.5||surfaceMat>1.5)?pow(max(dot(nn,normalize(vec3(-.25,-.4,1.))),0.),40.)*.12:0.;if(freeQuadShape>.5&&(surfaceMat<.5||surfaceMat>1.5)){vec3 keyHalf=normalize(quadViewDirection+normalize(vec3(-.99,.14,.45)));vec3 fillHalf=normalize(quadViewDirection+normalize(vec3(.4,-.5,.8)));sheen=.06*pow(max(dot(nn,keyHalf),0.),96.)+.025*pow(max(dot(nn,fillHalf),0.),64.);}if(toShape>.5){float luminance=dot(base,vec3(.2126,.7152,.0722));base=mix(base,vec3(luminance),.12);shade=.77+.135*dot(nn,normalize(vec3(-.95,-.3,.42)))+.02*dot(nn,normalize(vec3(.7,.35,.8)));sheen*=.12;}vec3 finalColor=base*shade+sheen;gl_FragColor=vec4(finalColor,1.);}'));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));renderGL.program=program;renderGL.buffer=gl.createBuffer();}
-function renderGL(){if(!gl||!renderGL.program)return;const m=getShell(),data=[];for(const f of m.faces){const mat=state.faces?.[f.id]||{color:state.color,finish:'sand'};const hex=f.inner?'#e5d8bd':f.rim?'#deceb0':isRegionalPoly()&&state.snMode==='two-tone'?(state.snColors?.[f.snRegion]||regionalDefaults()[f.snRegion]):mat.color;const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);let type=f.inner||f.rim||mat.wood?2:mat.finish==='sand'?1:mat.finish==='fineSand'?.75:0;if(!f.inner&&!f.rim&&mat.pattern==='ta-original'&&isTA())type+=3;for(const i of f.v)data.push(...m.vertices[i],...m.normals[i],...rgb,type)}gl.clearColor(0.9333333,0.9372549,0.9058824,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);const pr=renderGL.program;gl.useProgram(pr);gl.uniform1f(gl.getUniformLocation(pr,'toShape'),isTO()?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'freeQuadShape'),isFreeQuad()?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'ftView'),(isFT()||isTO())?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'squareShape'),(isSquare()||isFreeQuad()||isTA()||isSJ()||isRegionalPoly())?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'riShape'),isRI()?1.:0.);gl.uniform2f(gl.getUniformLocation(pr,'baseSize'),state.length,state.depth);const splitRGB=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);gl.uniform3f(gl.getUniformLocation(pr,'basePatternColor'),...splitRGB(state.taSplitColors?.base||'#121212'));gl.uniform3f(gl.getUniformLocation(pr,'tipPatternColor'),...splitRGB(state.taSplitColors?.tip||'#f5f5f5'));gl.uniform1f(gl.getUniformLocation(pr,'patternSlope'),state.faces.find(f=>f.pattern==='ta-original')?.splitSlope??.23);gl.bindBuffer(gl.ARRAY_BUFFER,renderGL.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);for(const [name,n,offset] of [['position',3,0],['normal',3,3],['color',3,6],['material',1,9]]){const loc=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,40,offset*4)}const bounds=getRotationBounds(m);const stage=getUnobstructedStage();const scale=getSafePreviewScale(bounds,stage);if(isFreeQuad()){gl.uniform3f(gl.getUniformLocation(pr,'quadViewDirection'),Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch));const raw=singleMesh();gl.uniform3fv(gl.getUniformLocation(pr,'quadRidgeBase[0]'),new Float32Array(raw.slice(0,4).flat()));gl.uniform3f(gl.getUniformLocation(pr,'quadRidgeApex'),...raw[4]);gl.uniform1f(gl.getUniformLocation(pr,'quadRidgeWidth'),Math.max(state.radius*.9,.8/Math.max(scale*Math.min(zoom,1),.01)))}gl.uniform2f(gl.getUniformLocation(pr,'stageOffset'),stage.offsetX,stage.offsetY);const fit=scale/Math.min(w/215,h/165);gl.uniform3f(gl.getUniformLocation(pr,'pivot'),...bounds.center);gl.uniform4f(gl.getUniformLocation(pr,'view'),yaw,pitch,Math.min(zoom,1)*fit,0);gl.uniform2f(gl.getUniformLocation(pr,'size'),w,h);gl.drawArrays(gl.TRIANGLES,0,data.length/10);}
+function setupGL(){initializeShellGL(gl,renderGL)}
+function initializeShellGL(gl,renderGL){if(!gl){toast('当前浏览器不支持三维渲染');return}function shader(type,source){const q=gl.createShader(type);gl.shaderSource(q,source);gl.compileShader(q);if(!gl.getShaderParameter(q,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(q));return q}const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec3 position;attribute vec3 normal;attribute vec3 color;attribute float material;varying vec3 n;varying vec3 col;varying vec3 p;varying float mat;uniform vec4 view;uniform vec2 size;uniform vec3 pivot;uniform vec2 stageOffset;uniform float ftView;void main(){vec3 local=position-pivot;float cy=cos(view.x),sy=sin(view.x),cp=cos(view.y),sp=sin(view.y);float a=local.x*cy-local.y*sy;float b=local.x*sy+local.y*cy;float sc=min(size.x/215.,size.y/165.)*view.z;gl_Position=vec4(a*sc*2./size.x+stageOffset.x,(mix(-b,b,ftView)*sp+local.z*cp)*sc*2./size.y+stageOffset.y,-(mix(b,-b,ftView)*cp+local.z*sp)/400.,1.);n=normal;col=color;p=position;mat=material;}'));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,'precision highp float;varying vec3 n;varying vec3 col;varying vec3 p;varying float mat;uniform float squareShape;uniform float riShape;uniform float freeQuadShape;uniform float toShape;uniform vec3 quadViewDirection;uniform vec3 quadRidgeBase[4];uniform vec3 quadRidgeApex;uniform float quadRidgeWidth;uniform vec2 baseSize;uniform float patternSlope;uniform vec3 basePatternColor;uniform vec3 tipPatternColor;float noise(vec3 x){return fract(sin(dot(x,vec3(12.9898,78.233,37.719)))*43758.5453);}float ridgeDistance(vec3 q,vec3 a,vec3 b){vec3 e=b-a;float t=clamp(dot(q-a,e)/max(dot(e,e),.00001),0.,1.);return length(q-a-e*t);}void main(){vec3 nn=normalize(n);float diff=max(dot(nn,normalize(vec3(-.4,-.6,1.))),0.);float squareDiff=max(dot(nn,normalize(vec3(-.8,-.6,.45))),0.);float shade=mix(.80+.20*diff,.60+.40*squareDiff,squareShape);float riDiffuse=max(dot(nn,normalize(vec3(-.45,-.9,.22))),0.);shade=mix(shade,.58+.42*riDiffuse,riShape);shade=mix(shade,.89+.12*dot(nn,normalize(vec3(-.99,.14,.45)))+.035*max(dot(nn,normalize(vec3(.4,-.5,.8))),0.),freeQuadShape);shade=mix(shade,.77+.135*dot(nn,normalize(vec3(-.95,-.3,.42)))+.02*dot(nn,normalize(vec3(.7,.35,.8))),toShape);vec3 base=col;float surfaceMat=mat;if(mat>2.5){surfaceMat=mat-3.;float px=p.x/baseSize.x+.5;float py=p.y/baseSize.y+.5;base=py>(.62+patternSlope*(px-.5))?tipPatternColor:basePatternColor;}if(surfaceMat>1.5){float grain=sin(p.x*2.+sin(p.y*.14)*2.+sin(p.x*.08+p.y*.11)*3.);base*=.99+.012*grain;shade=mix(.90+.10*diff,.91+.09*dot(nn,normalize(vec3(-.99,.14,.45)))+.025*max(dot(nn,normalize(vec3(.4,-.5,.8))),0.),freeQuadShape);}else if(surfaceMat>.5){base*=surfaceMat<.9?(.985+.03*noise(p*52.5)):(.97+.06*noise(p*35.));}float sheen=(surfaceMat<.5||surfaceMat>1.5)?pow(max(dot(nn,normalize(vec3(-.25,-.4,1.))),0.),40.)*.12:0.;if(freeQuadShape>.5&&(surfaceMat<.5||surfaceMat>1.5)){vec3 keyHalf=normalize(quadViewDirection+normalize(vec3(-.99,.14,.45)));vec3 fillHalf=normalize(quadViewDirection+normalize(vec3(.4,-.5,.8)));sheen=.06*pow(max(dot(nn,keyHalf),0.),96.)+.025*pow(max(dot(nn,fillHalf),0.),64.);}if(toShape>.5){float luminance=dot(base,vec3(.2126,.7152,.0722));base=mix(base,vec3(luminance),.12);shade=.77+.135*dot(nn,normalize(vec3(-.95,-.3,.42)))+.02*dot(nn,normalize(vec3(.7,.35,.8)));sheen*=.12;}vec3 finalColor=base*shade+sheen;gl_FragColor=vec4(finalColor,1.);}'));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));renderGL.program=program;renderGL.buffer=gl.createBuffer();}
+function renderGL(){paintShellGL(gl,renderGL)}
+function paintShellGL(gl,renderGL,preview){if(!gl||!renderGL.program)return;const m=preview?.shell||getShell(),data=[];if(!preview?.shell)for(const f of m.faces){const mat=state.faces?.[f.id]||{color:state.color,finish:'sand'};const hex=f.inner?'#e5d8bd':f.rim?'#deceb0':isRegionalPoly()&&state.snMode==='two-tone'?(state.snColors?.[f.snRegion]||regionalDefaults()[f.snRegion]):mat.color;const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);let type=f.inner||f.rim||mat.wood?2:mat.finish==='sand'?1:mat.finish==='fineSand'?.75:0;if(!f.inner&&!f.rim&&mat.pattern==='ta-original'&&isTA())type+=3;for(const i of f.v)data.push(...m.vertices[i],...m.normals[i],...rgb,type)}gl.clearColor(0.9333333,0.9372549,0.9058824,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);const pr=renderGL.program;gl.useProgram(pr);gl.uniform1f(gl.getUniformLocation(pr,'toShape'),isTO()?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'freeQuadShape'),isFreeQuad()?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'ftView'),(isFT()||isTO())?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'squareShape'),(isSquare()||isFreeQuad()||isTA()||isSJ()||isRegionalPoly())?1.:0.);gl.uniform1f(gl.getUniformLocation(pr,'riShape'),isRI()?1.:0.);gl.uniform2f(gl.getUniformLocation(pr,'baseSize'),state.length,state.depth);const splitRGB=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);gl.uniform3f(gl.getUniformLocation(pr,'basePatternColor'),...splitRGB(state.taSplitColors?.base||'#121212'));gl.uniform3f(gl.getUniformLocation(pr,'tipPatternColor'),...splitRGB(state.taSplitColors?.tip||'#f5f5f5'));gl.uniform1f(gl.getUniformLocation(pr,'patternSlope'),state.faces.find(f=>f.pattern==='ta-original')?.splitSlope??.23);gl.bindBuffer(gl.ARRAY_BUFFER,renderGL.buffer);if(!preview?.shell){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);renderGL.count=data.length/10;if(preview)preview.shell=m;}for(const [name,n,offset] of [['position',3,0],['normal',3,3],['color',3,6],['material',1,9]]){const loc=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,40,offset*4)}const bounds=getRotationBounds(m);const stage=preview||getUnobstructedStage();const scale=getSafePreviewScale(bounds,stage);if(isFreeQuad()){gl.uniform3f(gl.getUniformLocation(pr,'quadViewDirection'),Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch));const raw=singleMesh();gl.uniform3fv(gl.getUniformLocation(pr,'quadRidgeBase[0]'),new Float32Array(raw.slice(0,4).flat()));gl.uniform3f(gl.getUniformLocation(pr,'quadRidgeApex'),...raw[4]);gl.uniform1f(gl.getUniformLocation(pr,'quadRidgeWidth'),Math.max(state.radius*.9,.8/Math.max(scale*Math.min(zoom,1),.01)))}gl.uniform2f(gl.getUniformLocation(pr,'stageOffset'),stage.offsetX,stage.offsetY);const fit=scale/Math.min(w/215,h/165);gl.uniform3f(gl.getUniformLocation(pr,'pivot'),...bounds.center);gl.uniform4f(gl.getUniformLocation(pr,'view'),yaw,pitch,Math.min(zoom,1)*fit,0);gl.uniform2f(gl.getUniformLocation(pr,'size'),w,h);gl.drawArrays(gl.TRIANGLES,0,renderGL.count);}
 
 function setupLayout(){const settings=$('.settings');const title=settings.querySelector('.sectionTitle');title.innerHTML='三角锥定制 <span>TRIANGLE</span>';const dimensions=$('#controls');const heading=dimensions.previousElementSibling;heading.firstChild.textContent='尺寸 · cm';const footer=document.createElement('div');footer.className='saveBar';const field=document.createElement('div');field.className='saveName';field.append($('.nameLabel'),$('#name'));footer.append(field,$('#save'),$('#export'));settings.append(footer);$('.storageHint').remove();const advanced=document.createElement('details');advanced.className='customDetails';const summary=document.createElement('summary');summary.textContent='自定义颜色';advanced.append(summary,$('.customColor'));$('.colorHead').parentNode.insertBefore(advanced,footer);$('.colorHead').firstChild.textContent='标准色卡';const note=$('#swatches').nextElementSibling;note.className='paletteNote';note.textContent='色块为近似预览，实物以标准色卡为准。';const status=document.createElement('div');status.className='workbenchTitle';status.innerHTML='<strong>三角锥 · 定制工作台</strong><span>先统一配色与表面，再按需微调单面</span>';$('.workspace').before(status);const dock=document.createElement('div');dock.className='dimensionDock';const dockHeading=$('#controls').previousElementSibling;dock.append(dockHeading,$('#controls'));$('.viewer').append(dock);}
 
@@ -106,13 +108,13 @@ function standardEdgeRadius(params){return params.length*(isFreeQuad(params)?.00
 
 function renderDimensionSummary(modelName){const box=$('#modelDimensionBadge');if(!box)return;const values=[['型号',modelName],[isSquare()?'底面宽度':'底边长度',Number(state.length.toFixed(2))+' cm'],[isSquare()?'底面进深':'底面高（进深）',Number(state.depth.toFixed(2))+' cm'],['锥高',Number(state.height.toFixed(2))+' cm']];if(!box.querySelector('.dimensionMetric')){box.replaceChildren();values.forEach(()=>{const metric=document.createElement('div');metric.className='dimensionMetric';metric.append(document.createElement('span'),document.createElement('strong'));box.append(metric)})}box.querySelectorAll('.dimensionMetric').forEach((m,i)=>{m.children[0].replaceChildren(document.createTextNode(values[i][0]));const en=document.createElement('small');en.className='englishLabel';en.textContent=['Model','Base Length','Base Depth','Height'][i];m.children[0].append(en);m.children[1].textContent=values[i][1]});box.setAttribute('aria-label',values.map(v=>v.join('：')).join('，'));}
 
-function getUnobstructedStage(){const rect=canvas.getBoundingClientRect();const sidebar=$('.previewSidebar')?.getBoundingClientRect();const caption=$('#modelDimensionBadge')?.getBoundingClientRect();const topBar=$('.viewerTop')?.getBoundingClientRect();const left=Math.min(w-32,Math.max(14,sidebar?sidebar.right-rect.left+18:14));const right=Math.max(left+16,w-18);const heading=$('#shapeCode')?.getBoundingClientRect();const top=Math.min(h-32,Math.max(12,topBar?topBar.bottom-rect.top+12:12,heading?heading.bottom-rect.top+10:12));const bottom=Math.max(top+16,Math.min(h-12,caption?caption.top-rect.top-22:h-12));return {width:right-left,height:bottom-top,offsetX:(left+right)/w-1,offsetY:1-(top+bottom)/h};}
+function getUnobstructedStage(){if(canvas.parentNode?.id==='mobileStage')return {mobile:true,width:w,height:h,offsetX:0,offsetY:0};const rect=canvas.getBoundingClientRect();const sidebar=$('.previewSidebar')?.getBoundingClientRect();const caption=$('#modelDimensionBadge')?.getBoundingClientRect();const topBar=$('.viewerTop')?.getBoundingClientRect();const left=Math.min(w-32,Math.max(14,sidebar?sidebar.right-rect.left+18:14));const right=Math.max(left+16,w-18);const heading=$('#shapeCode')?.getBoundingClientRect();const top=Math.min(h-32,Math.max(12,topBar?topBar.bottom-rect.top+12:12,heading?heading.bottom-rect.top+10:12));const bottom=Math.max(top+16,Math.min(h-12,caption?caption.top-rect.top-22:h-12));return {width:right-left,height:bottom-top,offsetX:(left+right)/w-1,offsetY:1-(top+bottom)/h};}
 
-function getSafePreviewScale(bounds,stage){let extentX=0,extentY=0;const previewCorners=mesh();if(isSJ()&&!sjPairEnabled())previewCorners.push(...previewCorners.map(p=>[p[0],-p[1],p[2]]));const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);for(const p of previewCorners){const x=p[0]-bounds.center[0],y=p[1]-bounds.center[1],z=p[2]-bounds.center[2];const horizontal=x*cy-y*sy,forward=x*sy+y*cy;extentX=Math.max(extentX,Math.abs(horizontal));extentY=Math.max(extentY,Math.abs(((isFT()||isTO())?forward:-forward)*sp+z*cp))}const fit=Math.min(stage.width*.47/Math.max(extentX,.001),stage.height*.47/Math.max(extentY,.001));const baseline=Math.min(stage.width,stage.height)*.94/(2*bounds.radius);return Math.min(fit,baseline*1.75);}
+function getSafePreviewScale(bounds,stage){if(stage.mobile)return fitMobilePreview(bounds,stage);let extentX=0,extentY=0;const previewCorners=mesh();if(isSJ()&&!sjPairEnabled())previewCorners.push(...previewCorners.map(p=>[p[0],-p[1],p[2]]));const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);for(const p of previewCorners){const x=p[0]-bounds.center[0],y=p[1]-bounds.center[1],z=p[2]-bounds.center[2];const horizontal=x*cy-y*sy,forward=x*sy+y*cy;extentX=Math.max(extentX,Math.abs(horizontal));extentY=Math.max(extentY,Math.abs(((isFT()||isTO())?forward:-forward)*sp+z*cp))}const fit=Math.min(stage.width*.47/Math.max(extentX,.001),stage.height*.47/Math.max(extentY,.001));const baseline=Math.min(stage.width,stage.height)*.94/(2*bounds.radius);return Math.min(fit,baseline*1.75);}
 
 function restorePresetSelection(){const fields=['length','depth','height','apex'];const exact=Object.entries(TRI_STANDARD_PRESETS).find(([name,p])=>fields.every(k=>Math.abs(p[k]-state[k])<.001));const aliases={'SJ-3':'SJ-12',A1:'A1h',A2:'A2h',A3:'A3h',A4:'A4h',A5:'A5h',A6:'A6l',A7:'A6h'};setupPresetModels.selection=exact?exact[0]:(aliases[state.presetName]||state.presetName||'A1h');if(!TRI_STANDARD_PRESETS[setupPresetModels.selection])setupPresetModels.selection='A1h';}
 
-function selectionCount(){return saved.reduce((sum,item)=>sum+Math.max(1,Number.isInteger(item.quantity)?item.quantity:1),0)}
+function selectionCount(){return saved.reduce((sum,item)=>sum+selectedQuantity(item)*piecesPerUnit(item.params),0)}
 function selectionKey(p){return JSON.stringify({dimensions:['length','depth','height','apex'].map(k=>Number(p[k].toFixed(4))),faces:[1,2,3].map(id=>{const f=p.faces?.[id]||{color:p.color,finish:'sand'};return {color:f.color,finish:f.finish,wood:!!f.wood,pattern:f.pattern||null,splitSlope:f.pattern?f.splitSlope:null}})})}
 function colorName(hex){if(hex.toLowerCase()==='#315f50')return '深绿 / Deep Green';const c=standardPalette.find(c=>c[2]===hex);return c?c[0]+' / '+c[3]:hex.toUpperCase()}
 function materialSummary(p){const faces=[1,2,3].map(id=>p.faces?.[id]||{color:p.color,finish:'sand'});const describe=f=>(f.pattern==='ta-original'?'分区双色 / Two-tone · '+colorName(p.taSplitColors?.base||'#121212')+' + '+colorName(p.taSplitColors?.tip||'#f5f5f5'):colorName(f.color))+' · '+finishName(f.finish);return faces.every(f=>f.color===faces[0].color&&f.finish===faces[0].finish&&f.pattern===faces[0].pattern)?describe(faces[0]):faces.map((f,i)=>String.fromCharCode(65+i)+' 面 '+describe(f)).join(' / ')}
@@ -1161,6 +1163,697 @@ function riFiveFacesValid(vertices){
 }
 
 if(isRI()&&(state.riBase||state.riTop)){const planar=riPlanarSolution(state);if(planar&&riFiveFacesValid(planar.vertices))state.riTop=planar.top;else{state.riBase=null;state.riTop=null}buildSourceShell.key=null;sync()}
+
+/* BEGIN PHONE EDITOR */
+// Phone layout. Reuse the editor's controls, model and event handlers at every size.
+function fitMobilePreview(bounds,stage) {
+  // Fit the actual assembly, including both halves of an asymmetric pair.
+  const points = (stage.shell || getShell()).vertices;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch) * ((isFT() || isTO()) ? 1 : -1);
+  let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+  for (const v of points) {
+    const x = v[0]-bounds.center[0], y = v[1]-bounds.center[1], z = v[2]-bounds.center[2];
+    const u = x*cy-y*sy, t = (x*sy+y*cy)*sp+z*cp;
+    left = Math.min(left,u); right = Math.max(right,u);
+    low = Math.min(low,t); high = Math.max(high,t);
+  }
+  const padding = !stage.shell && isFT() && $('.viewer').classList.contains('ftBaseMode') ? 26 : 12;
+  const scale = Math.min(Math.max(w-36,1)/Math.max(.01,right-left),
+                         Math.max(h-2*padding,1)/Math.max(.01,high-low));
+  stage.offsetX = -(right+left)*scale*Math.min(zoom,1)/Math.max(w,1);
+  stage.offsetY = -(high+low)*scale*Math.min(zoom,1)/Math.max(h,1);
+  return scale;
+}
+
+function setupMobileEditor() {
+  const query = window.matchMedia('(max-width: 900px), (max-width: 960px) and (max-height: 540px)');
+  const flow = $('.workspace'), viewer = $('.viewer'), settings = $('.settings');
+  const sidebar = $('.previewSidebar'), head = $('.viewerTop');
+  const stage = document.createElement('section');
+  stage.id = 'mobileStage';
+  stage.setAttribute('aria-label','实时造型预览');
+  const tools = document.createElement('div');
+  tools.id = 'mobileTools';
+  tools.innerHTML = `
+    <button type="button" aria-label="复位预览视角" title="复位预览视角">
+      <svg viewBox="0 0 24 24"><path d="M3.6 10a8.5 8.5 0 1 1 1.7 7M3.5 4v6h6"/></svg>
+    </button>
+    <button type="button" aria-label="放大预览" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>`;
+  tools.firstElementChild.onclick = () => $('#resetView').click();
+  const expand = tools.lastElementChild;
+  function enlarge(active) {
+    stage.classList.toggle('enlarged',active);
+    expand.setAttribute('aria-pressed',active);
+    expand.setAttribute('aria-label',active ? '缩小预览' : '放大预览');
+  }
+  expand.onclick = () => enlarge(!stage.classList.contains('enlarged'));
+  const jumps = document.createElement('nav');
+  jumps.id = 'mobileSections';
+  jumps.setAttribute('aria-label','编辑器分区');
+  const palette = document.createElement('section'), views = document.createElement('section');
+  palette.id = 'mobilePalette';
+  views.id = 'mobileViews';
+  const baseTabs = [...sidebar.querySelectorAll('[id$="EditorTabs"]')];
+  const currentBase = () => baseTabs.find(tabs => !tabs.hidden && tabs.offsetHeight);
+  const sections = [
+    ['型号',$('.presetPanel')],['尺寸',$('.dimensionDock')],['底面',null],
+    ['配色',palette],['视角',views]
+  ];
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const jumpButtons = sections.map(([label,section]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = () => {
+      if (stage.classList.contains('enlarged')) enlarge(false);
+      const target = section || currentBase();
+      if (!target) return;
+      if (!section && !target.lastElementChild.classList.contains('selected')) target.lastElementChild.click();
+      const top = target === sections[0][1] ? 0 :
+        target.getBoundingClientRect().top + window.scrollY - stickyHeight() - 10;
+      window.scrollTo({top:Math.max(0,top),behavior:motion.matches ? 'instant' : 'smooth'});
+    };
+    jumps.append(b);
+    return b;
+  });
+  function stickyHeight() {
+    return getComputedStyle(stage).position === 'sticky' && stage.offsetWidth === flow.offsetWidth ? stage.offsetHeight : 0;
+  }
+  let frame;
+  function update() {
+    frame = 0;
+    if (!query.matches || $('main').hidden) return;
+    const cover = stickyHeight();
+    const base = currentBase();
+    jumpButtons[2].hidden = !base;
+    let active = 0;
+    sections.forEach(([,panel],i) => {
+      const target = panel || base;
+      if (target && target.getBoundingClientRect().top <= cover + 28) active = i;
+    });
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight-3) active = sections.length-1;
+    jumpButtons.forEach((b,i) => {
+      if (i === active) b.setAttribute('aria-current','location');
+      else b.removeAttribute('aria-current');
+    });
+    document.documentElement.style.setProperty('--mobile-cover',cover+'px');
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update);
+  }
+  const sizeObserver = new ResizeObserver(schedule);
+  const familyObserver = new MutationObserver(schedule);
+  const moved = [];
+  function place(node,target) {
+    const anchor = document.createComment('desktop position');
+    node.before(anchor);
+    moved.push([node,anchor]);
+    target.append(node);
+  }
+  const picker = $('.geometryPicker');
+  const openList = document.createElement('button');
+  openList.id = 'mobileList';
+  openList.type = 'button';
+  openList.textContent = '查看清单';
+  openList.onclick = () => $('#library').click();
+  function syncBaseButtons() {
+    for (const tabs of baseTabs) {
+      const [view,base] = tabs.children;
+      view.setAttribute('aria-label','收起底面编辑');
+      base.setAttribute('aria-label','展开底面编辑');
+    }
+  }
+  function onFamilyChange() {
+    enlarge(false);
+    window.scrollTo(0,0);
+    schedule();
+  }
+  // A custom size clears presetName. Keep its original model on the family draft
+  // so returning to the draft also restores the correct model and reset target.
+  function rememberDraftModel() {
+    const name = setupPresetModels.selection;
+    if (!state.presetName && catalog()[name]) state.presetName = name;
+  }
+  function refresh() {
+    if (query.matches) {
+      flow.id = 'mobileFlow';
+      document.body.classList.add('phoneStudio');
+      viewer.prepend(stage);
+      place(head,stage);
+      place(picker,head);
+      head.append(tools);
+      place(canvas,stage);
+      place($('#ftCornerLabels'),stage);
+      place($('#modelDimensionBadge'),stage);
+      stage.append(jumps);
+      settings.prepend(palette);
+      for (const selector of ['#materials','.colorHead','#swatches']) place($(selector),palette);
+      $('.quickSaveBar').append(openList);
+      sidebar.append(views);
+      place($('.sidebarViews'),views);
+      place($('.rotationControl'),views);
+      syncBaseButtons();
+      sizeObserver.observe(stage);
+      sizeObserver.observe(flow);
+      for (const tabs of baseTabs) familyObserver.observe(tabs,{attributes:true,attributeFilter:['hidden']});
+      window.addEventListener('scroll',schedule,{passive:true});
+      window.addEventListener('hashchange',onFamilyChange);
+      $('#geometrySelect').addEventListener('change',rememberDraftModel,true);
+      $('#geometrySelect').addEventListener('change',onFamilyChange);
+      schedule();
+    } else if (moved.length) {
+      window.removeEventListener('scroll',schedule);
+      window.removeEventListener('hashchange',onFamilyChange);
+      $('#geometrySelect').removeEventListener('change',rememberDraftModel,true);
+      $('#geometrySelect').removeEventListener('change',onFamilyChange);
+      sizeObserver.disconnect();
+      familyObserver.disconnect();
+      enlarge(false);
+      for (const [node,anchor] of moved.splice(0).reverse()) anchor.replaceWith(node);
+      for (const el of [stage,tools,views,palette,openList]) el.remove();
+      for (const tabs of baseTabs) for (const b of tabs.children) b.removeAttribute('aria-label');
+      document.documentElement.style.removeProperty('--mobile-cover');
+      flow.removeAttribute('id');
+      document.body.classList.remove('phoneStudio');
+    }
+    if (!$('main').hidden) requestAnimationFrame(draw);
+  }
+  query.addEventListener('change',refresh);
+  if (query.matches) refresh();
+}
+setupMobileEditor();
+
+// Offline XLSX export. ZIP entries are stored without recompressing the PNGs.
+// File names are ASCII. Workbook labels and cell values are UTF-8 XML.
+function selectionArchive(files) {
+  const encoder = new TextEncoder(), data = [], directory = [];
+  const checksum = new Uint32Array(256);
+  for (let i=0;i<256;i++) {
+    let c=i;
+    for (let k=0;k<8;k++) c = c&1 ? (c>>>1)^0xedb88320 : c>>>1;
+    checksum[i]=c;
+  }
+  let pos=0, size=0;
+  for (const [path,value] of Object.entries(files)) {
+    const name=encoder.encode(path), bytes=typeof value==='string'?encoder.encode(value):value;
+    let crc=0xffffffff;
+    for (const byte of bytes) crc=checksum[(crc^byte)&255]^(crc>>>8);
+    const head=new Uint8Array(30), local=new DataView(head.buffer);
+    local.setUint32(0,0x04034b50,true);
+    local.setUint16(4,20,true);
+    local.setUint16(12,33,true);
+    local.setUint32(14,crc^0xffffffff,true);
+    local.setUint32(18,bytes.length,true);local.setUint32(22,bytes.length,true);
+    local.setUint16(26,name.length,true);
+    data.push(head,name,bytes);
+    const record=new Uint8Array(46), central=new DataView(record.buffer);
+    central.setUint32(0,0x02014b50,true);
+    central.setUint16(4,20,true);
+    record.set(head.subarray(4),6);
+    central.setUint32(42,pos,true);
+    directory.push(record,name);
+    pos+=head.length+name.length+bytes.length;
+    size+=record.length+name.length;
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,directory.length/2,true);end.setUint16(10,directory.length/2,true);
+  end.setUint32(12,size,true);end.setUint32(16,pos,true);
+  return new Blob([...data,...directory,end.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+function makeSelectionWorkbook(rows) {
+  const files={}, xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const office='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const ns='xmlns="'+main+'" xmlns:r="'+office+'"';
+  const esc=s=>String(s??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const rels=items=>xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+    items.map(([type,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+office+'/'+type+'" Target="'+path+'"/>').join('')+'</Relationships>';
+  const names=['造型清单','配色明细'];
+  files['_rels/.rels']=rels([['officeDocument','xl/workbook.xml']]);
+  files['xl/workbook.xml']=xml+'<workbook '+ns+'><sheets>'+names.map((name,i)=>
+    '<sheet name="'+name+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>';
+  files['xl/_rels/workbook.xml.rels']=rels([['worksheet','worksheets/sheet1.xml'],['worksheet','worksheets/sheet2.xml'],['styles','styles.xml']]);
+  const tones=[...new Set(rows.flatMap(d=>d.materials.map(m=>m.hex.slice(1).toUpperCase())))];
+  const font=(size,color,bold=false)=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Microsoft YaHei"/></font>';
+  const fill=rgb=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+rgb+'"/><bgColor indexed="64"/></patternFill></fill>';
+  const fills=['27392F','DEE9D1','F2F4ED','FFFFFF',...tones];
+  const style=(fontId,fillId,align='center',num=0)=>
+    '<xf fontId="'+fontId+'" fillId="'+fillId+'" borderId="0" numFmtId="'+num+'" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1">'+
+    '<alignment horizontal="'+align+'" vertical="center" wrapText="1"'+(align==='left'?' indent="1"':'')+'/></xf>';
+  const formats=[style(0,0),style(1,2,'left'),style(2,3),style(0,4,'left'),style(0,5),style(0,4),
+    style(0,5,'center',2),style(0,4,'center',2),style(2,5),style(2,4),...tones.map((_,i)=>style(0,i+6))];
+  files['xl/styles.xml']=xml+'<styleSheet xmlns="'+main+'"><fonts count="3">'+font(10,'27392F')+font(15,'FFFFFF',true)+font(10,'263B27',true)+
+    '</fonts><fills count="'+(2+fills.length)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+
+    fills.map(fill).join('')+'</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+formats.length+'">'+formats.join('')+
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  const pictureRels=[], anchors=[];
+  rows.forEach((d,i)=>{
+    if(!d.image)return;
+    const n=pictureRels.length+1, path='media/volume'+n+'.png';
+    files['xl/'+path]=Uint8Array.from(atob(d.image.split(',')[1]),ch=>ch.charCodeAt(0));
+    pictureRels.push(['image','../'+path]);
+    // The image and its row move together under filtering and sorting.
+    const point=(which,col,row,x,y)=>'<xdr:'+which+'><xdr:col>'+col+'</xdr:col><xdr:colOff>'+x*9525+'</xdr:colOff><xdr:row>'+row+
+      '</xdr:row><xdr:rowOff>'+y*9525+'</xdr:rowOff></xdr:'+which+'>';
+    anchors.push('<xdr:twoCellAnchor>'+point('from',1,i+3,9,6)+point('to',1,i+3,135,90)+
+      '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+n+'" name="Volume '+n+'" descr="'+esc(d.name)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'+
+      '<xdr:blipFill><a:blip r:embed="rId'+n+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'+
+      '<xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>');
+  });
+  if(anchors.length) {
+    files['xl/worksheets/_rels/sheet1.xml.rels']=rels([['drawing','../drawings/drawing1.xml']]);
+    files['xl/drawings/_rels/drawing1.xml.rels']=rels(pictureRels);
+    files['xl/drawings/drawing1.xml']=xml+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '+
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+office+'">'+anchors.join('')+'</xdr:wsDr>';
+  }
+  const types={'workbook.xml':'spreadsheetml.sheet.main','styles.xml':'spreadsheetml.styles',
+    'worksheets/sheet1.xml':'spreadsheetml.worksheet','worksheets/sheet2.xml':'spreadsheetml.worksheet'};
+  if(anchors.length)types['drawings/drawing1.xml']='drawing';
+  files['[Content_Types].xml']=xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+    '<Default Extension="png" ContentType="image/png"/>'+Object.entries(types).map(([path,type])=>
+      '<Override PartName="/xl/'+path+'" ContentType="application/vnd.openxmlformats-officedocument.'+type+'+xml"/>').join('')+'</Types>';
+
+  // User-entered names always use inline strings, including text starting with =, +, - or @.
+  const letter=i=>String.fromCharCode(65+i);
+  // Only column H has formulas. Never interpret product names as formulas.
+  function quantityCell(ref,expression,count) {
+    return {ref,expression,count};
+  }
+  function row(r,values,height,format) {
+    return '<row r="'+r+'" ht="'+height+'" customHeight="1">'+values.map((v,i)=>{
+      const ref=letter(i)+r, s=typeof format==='function'?format(i):format;
+      const value=typeof v==='object' && v?.ref===ref && ref[0]==='H'
+        ? '><f>'+v.expression+'</f><v>'+v.count+'</v>'
+        : Number.isFinite(v)?'><v>'+v+'</v>':' t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is>';
+      return '<c r="'+ref+'" s="'+s+'"'+value+'</c>';
+    }).join('')+'</row>';
+  }
+  function sheet(n,caption,head,widths,body,summary) {
+    const end=letter(widths.length-1);
+    files['xl/worksheets/sheet'+n+'.xml']=xml+'<worksheet '+ns+'><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'+
+      '<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/>'+
+      '<selection pane="bottomLeft" activeCell="A4" sqref="A4"/></sheetView></sheetViews><cols>'+
+      widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+
+      row(1,['Matter holds     /     '+names[n-1]],34,1)+row(2,[caption],26,3)+row(3,head,30,2)+body.join('')+(summary||'')+
+      '</sheetData><autoFilter ref="A3:'+end+(body.length+3)+'"/><mergeCells count="2"><mergeCell ref="A1:'+end+'1"/><mergeCell ref="A2:'+end+'2"/></mergeCells>'+
+      '<pageMargins left="0.3" right="0.3" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>'+
+      '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'+
+      (n===1 && anchors.length?'<drawing r:id="rId1"/>':'')+'</worksheet>';
+  }
+  const total=rows.reduce((sum,d)=>sum+d.qty*d.count,0);
+  const summary=rows.map((d,i)=>{
+    const dimensions=[d.p.length,d.p.depth,d.p.height].map(x=>Number(x.toFixed(2)));
+    const pieces=quantityCell('H'+(i+4),'E'+(i+4)+'*G'+(i+4),d.qty*d.count);
+    return row(i+4,[i+1,d.image?'':'无预览',d.name,d.shape,d.qty,d.unit,d.count,pieces,...dimensions,
+      d.colors.map(m=>m.title).join(' + '),d.finish,[d.group,d.notes].filter(Boolean).join('\n')],72,
+      col=>(col>=8&&col<=10?6:col===2||col===7?8:4)+i%2);
+  });
+  const sum=quantityCell('H'+(rows.length+4),'SUM(H4:H'+(rows.length+3)+')',total);
+  const sumRow=row(rows.length+4,['合计','',rows.length+' 款','','','','',sum,'','','','','',''],26,2);
+  sheet(1,'镜像组按单件尺寸列示，套装按主件尺寸列示。各组件尺寸见组合说明，具体色号见配色明细。',
+    ['序号','预览','型号','造型','数量','单位','每组件数','总件数','底边长 (cm)','进深 (cm)','高度 (cm)','配色','表面','组合说明'],
+    [9,21,21,17,10,10,13,12,16,15,14,23,22,34],summary,sumRow);
+  const detail=[];
+  rows.forEach((d,i)=>d.materials.forEach(m=>{
+    const hex=m.hex.slice(1).toUpperCase();
+    detail.push(row(detail.length+4,[i+1,d.name,d.shape,m.label,'',m.title,m.code,'#'+hex,m.finish],25,
+      col=>col===4?10+tones.indexOf(hex):4+i%2));
+  }));
+  sheet(2,'序号对应造型清单。色块和 HEX 用于屏幕预览，实物配色以标准色卡为准。',
+    ['序号','型号','造型','面 / 区域','色块','颜色','标准色号 / 色卡','HEX','表面'],[10,24,20,17,12,20,25,17,24],detail);
+  return selectionArchive(files);
+}
+
+// Shared representation for the selection dialog and the two Excel worksheets.
+function selectedQuantity(item) {
+  return Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+}
+function piecesPerUnit(p) {
+  if (isFT(p) && p.ftSet) return FT_COMPONENTS.length;
+  return sjPairEnabled(p) || snPairEnabled(p) || aePairEnabled(p) ||
+    (isPE(p) && p.pePair) || (isTO(p) && p.toSet) ? 2 : 1;
+}
+function selectionDetails(item) {
+  const p = item.params, count = piecesPerUnit(p), qty = selectedQuantity(item);
+  const unit = count > 1 ? '组' : '件';
+  const shape = isTO(p) && p.toSet ? '折角四棱锥' : shapeName(p);
+  const model = displayPresetName(p) || item.sourceModel;
+  let name = model || (item.kind === 'selection' ? '自定义' : item.name);
+  if (sjPairEnabled(p) && name === 'SJ-1') name += '(double)';
+  if (model && !p.presetName) name += ' · 自定义';
+  const group = count === 1 ? '' : isFT(p) ? '三件套' : isTO(p) ? '双件套' : '镜像双件';
+  const sizeLabel = count === 1 ? '' : group === '镜像双件' ? '单件' : '主件';
+  const parts = isFT(p) && p.ftSet ? FT_COMPONENTS.map(c => [c.name,ftComponentState(p,c)]) :
+    isTO(p) && p.toSet ? ['TO-1','TO-2'].map(n => [n,toComponentState(p,n)]) : [];
+  const notes = parts.length ? parts.map(([n,part]) => n+'  '+formatModelSize(part)).join('\n') :
+    group ? '左右镜像各 1 件' : '';
+  const face = id => p.faces?.[id] || {color:p.color,finish:'sand'};
+  const unique = list => [...new Set(list)];
+  const ids = faceIds(p);
+  const finish = unique(ids.map(i => finishName(face(i).finish))).join(' / ');
+  const materials = [];
+  function add(label,hex,surface) {
+    hex = /^#[a-f0-9]{6}$/i.test(hex) ? hex.toLowerCase() : p.color;
+    const entry = standardPalette.find(c => c[2] === hex);
+    const title = colorName(hex).split(' / ')[0];
+    materials.push({label,hex,title,code:entry?.[1]||'',finish:surface});
+  }
+  if (isRegionalPoly(p) && p.snMode === 'two-tone') {
+    const main = isAR(p) || isRI(p) || isPE(p);
+    add(main ? '主面' : '顶面',p.snColors?.top || regionalDefaults(p).top,finish);
+    add(main ? '侧面' : '周边',p.snColors?.edge || regionalDefaults(p).edge,finish);
+  } else if (isTA(p) && ids.every(i => face(i).pattern === 'ta-original')) {
+    add('宽端',p.taSplitColors?.base || '#121212',finish);
+    add('尖端',p.taSplitColors?.tip || '#f5f5f5',finish);
+  } else {
+    for (const i of ids) {
+      const f = face(i), label = String.fromCharCode(64+i)+' 面';
+      if (isTA(p) && f.pattern === 'ta-original') {
+        add(label+'宽端',p.taSplitColors?.base || '#121212',finishName(f.finish));
+        add(label+'尖端',p.taSplitColors?.tip || '#f5f5f5',finishName(f.finish));
+      } else add(label,f.wood ? '#e5d8bd' : f.color,finishName(f.finish));
+    }
+  }
+  const colors = unique(materials.map(m => m.hex)).map(hex => materials.find(m => m.hex===hex));
+  return {item,p,name,shape,qty,unit,count,group,notes,sizeLabel,materials,colors,finish};
+}
+
+// One private WebGL buffer for the entire list. No canvas snapshots or images in localStorage.
+function selectionRenderer() {
+  const surface = document.createElement('canvas'), gpu = {};
+  let context, lastStage;
+  const thumbnails = new WeakMap();
+  function render(p,width,height,view,stage) {
+    if (!context) {
+      context = surface.getContext('webgl',{alpha:false,antialias:true});
+      if (!context) throw Error('No WebGL');
+      initializeShellGL(context,gpu);
+    }
+    if (context.isContextLost()) throw Error('WebGL context lost');
+    if (surface.width !== width) surface.width = width;
+    if (surface.height !== height) surface.height = height;
+    context.viewport(0,0,width,height);
+    // Geometry helpers use the editor's globals. Scope a copy to this synchronous draw only.
+    const original = [state,selectedFace,yaw,pitch,zoom,w,h];
+    try {
+      state = JSON.parse(JSON.stringify(p));
+      selectedFace = 0;
+      ensureFaces();
+      state.radius = standardEdgeRadius(state);
+      const camera = view || defaultPerspective();
+      stage.camera=camera;
+      yaw = camera.yaw; pitch = camera.pitch; zoom = .87;
+      w = width; h = height;
+      if (lastStage !== stage) stage.shell = null;
+      lastStage = stage;
+      paintShellGL(context,gpu,stage);
+      return surface;
+    } finally {
+      [state,selectedFace,yaw,pitch,zoom,w,h] = original;
+    }
+  }
+  surface.addEventListener('webglcontextlost',event => event.preventDefault());
+  surface.addEventListener('webglcontextrestored',()=>{context=null;lastStage=null;});
+  return {
+    thumbnail(p) {
+      if (!thumbnails.has(p)) {
+        const picture = render(p,384,256,null,{mobile:true}).toDataURL('image/png');
+        if (!picture.startsWith('data:image/png;base64,')) throw Error('Image encoding failed');
+        thumbnails.set(p,picture);
+      }
+      return thumbnails.get(p);
+    },
+    draw(p,view,stage,canvas) {
+      const result = render(p,canvas.width,canvas.height,view,stage);
+      canvas.getContext('2d').drawImage(result,0,0);
+    },
+    release(){lastStage=null;}
+  };
+}
+
+const selectionDialog = (() => {
+  const dialog = $('#saved'), renderer = selectionRenderer();
+  const svg = paths => '<svg width="20" height="20" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths+'"/></svg>';
+  const icons = {
+    download:svg('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'),
+    expand:svg('M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5'),
+    plus:svg('M5 12h14M12 5v14'),minus:svg('M5 12h14'),
+    back:svg('M19 12H5m6 6-6-6 6-6'), close:svg('M6 6l12 12 M6 18 18 6'),
+    reset:svg('M4 10a8 8 0 1 1 1 7M4 4v6h6')
+  };
+  const element = (tag,css,text) => {
+    const e=document.createElement(tag);
+    if (css) e.className=css;
+    if (text !== undefined) e.textContent=text;
+    return e;
+  };
+  function button(css,label,action,icon) {
+    const b=element('button',css);
+    b.type='button';
+    if (icon) {b.innerHTML=icon;b.setAttribute('aria-label',label);b.title=label;}
+    else b.textContent=label;
+    b.onclick=action;
+    return b;
+  }
+  dialog.className='selectionDialog';
+  dialog.setAttribute('aria-labelledby','selectionTitle');
+  const header=element('div','selHead'), title=element('h2'), total=element('div','selTotal');
+  const list=element('div','selList'), foot=element('div','selFoot'), status=element('span','selStatus');
+  const back=button('selIcon','返回我的选择',backToList,icons.back);
+  const resetView=button('selReset','复位视角',null,icons.reset);
+  resetView.append(element('span','','复位'));
+  const close=button('selIcon','关闭',()=>dialog.close(),icons.close);
+  const download=button('selDownload','导出 Excel',exportList);
+  download.insertAdjacentHTML('afterbegin',icons.download);
+  title.id='selectionTitle';total.id='selectionTotal';close.id='close';list.id='savedList';download.id='exportExcel';
+  total.setAttribute('aria-live','polite');
+  status.setAttribute('role','status');
+  header.append(back,title,resetView,close);
+  foot.append(total,status,download);
+  dialog.replaceChildren(header,list,foot);
+  let observer, selected, scroll=0, focused, previewFrame=0, generation=0;
+  function clearPreview() {
+    cancelAnimationFrame(previewFrame);
+    observer?.disconnect();
+    renderer.release();
+    resetView.onclick=null;
+    selected=null;
+    generation++;
+  }
+  function backToList() {
+    clearPreview();
+    showList();
+    list.scrollTop=scroll;
+    focused?.focus({preventScroll:true});
+  }
+  dialog.addEventListener('cancel',e=>{if(selected){e.preventDefault();backToList();}});
+  dialog.addEventListener('close',clearPreview);
+  function edit(d) {
+    dialog.close();
+    state=JSON.parse(JSON.stringify(d.p));
+    if (!state.presetName && d.item.sourceModel) state.presetName=d.item.sourceModel;
+    restorePresetSelection();
+    selectedFace=0;
+    updateGeometryUI();
+    const camera=defaultPerspective();
+    yaw=camera.yaw;pitch=camera.pitch;zoom=1;
+    sync();
+    window.scrollTo(0,0);
+  }
+  function swatch(m) {
+    const s=element('i','selColor');
+    s.style.backgroundColor=m.hex;
+    s.title=m.title+' · '+m.hex.toUpperCase();
+    return s;
+  }
+  function heading(d) {
+    const box=element('div','selDescription');
+    const top=element('div','selModel');
+    top.append(element('strong','',d.name),element('span','',d.shape));
+    const size=element('p','selSize',[d.sizeLabel,formatModelSize(d.p)].filter(Boolean).join('  '));
+    if(d.group)top.append(element('span','selSet',d.group));
+    box.append(top,size);
+    return box;
+  }
+  function showPreview(d,trigger) {
+    scroll=list.scrollTop;
+    focused=trigger;
+    generation++;
+    selected=d;
+    back.hidden=false;
+    title.textContent='造型预览';
+    list.classList.add('showingPreview');
+    const body=element('div','selDetail'), stage=element('div','selStage');
+    const display=element('canvas');
+    resetView.hidden=false;
+    resetView.onclick=()=>{view=null;redraw();};
+    display.setAttribute('aria-label',d.name+' 三维预览，拖动或按方向键旋转');
+    display.tabIndex=0;
+    const tip=element('span','selRotate','拖动旋转');
+    stage.append(display,tip);
+    const info=heading(d);
+    if(d.notes && d.group!=='镜像双件')info.append(element('p','selNote',d.notes));
+    const details=element('div','selBreakdown');
+    for(const m of d.materials) {
+      const line=element('div','selMaterial');
+      line.append(element('span','',m.label),swatch(m),element('b','',m.title),element('span','',m.finish));
+      details.append(line);
+    }
+    info.append(details,button('selEdit','继续编辑',()=>edit(d)));
+    body.append(stage,info);
+    list.replaceChildren(body);list.scrollTop=0;
+    back.focus({preventScroll:true});
+    let view=null, start, scene={mobile:true};
+    function redraw() {
+      cancelAnimationFrame(previewFrame);
+      previewFrame=requestAnimationFrame(()=>{
+        if(selected!==d) return;
+        const rect=display.getBoundingClientRect(), factor=Math.min(2,window.devicePixelRatio||1);
+        if(!rect.width||!rect.height)return;
+        const wide=Math.round(rect.width*factor), tall=Math.round(rect.height*factor);
+        if (display.width!==wide || display.height!==tall) {display.width=wide;display.height=tall;}
+        try {
+          renderer.draw(d.p,view,scene,display);
+          if (!view) view=scene.camera;
+        } catch {
+          tip.textContent='预览暂不可用';
+          resetView.hidden=true;
+        }
+      });
+    }
+    function turn(dx,dy) {
+      if (!view) return;
+      view={yaw:view.yaw+dx,pitch:Math.max(-1.3,Math.min(1.55,view.pitch+dy))};
+      redraw();
+    }
+    display.onpointerdown=e=>{
+      display.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY];
+    };
+    display.onpointermove=e=>{
+      if(!start)return;
+      turn((e.clientX-start[0])*.012,(e.clientY-start[1])*.009);
+      start=[e.clientX,e.clientY];
+    };
+    display.onpointerup=display.onpointercancel=display.onlostpointercapture=()=>{start=null;};
+    display.onkeydown=e=>{
+      const dir={ArrowUp:[0,-.18],ArrowDown:[0,.18],ArrowLeft:[-.18,0],ArrowRight:[.18,0]}[e.key];
+      if (dir) {e.preventDefault();turn(...dir);}
+    };
+    observer=new ResizeObserver(redraw);observer.observe(stage);redraw();
+  }
+  function updateTotals() {
+    total.replaceChildren(element('b','',saved.length+' 款'),document.createTextNode('  ·  共 '+selectionCount()+' 件'));
+    download.disabled=!saved.length;
+    status.textContent='';
+  }
+  function rowFor(d,jobs) {
+    const row=element('article','selRow');
+    const preview=button('selThumbnail','预览 '+d.name,()=>showPreview(d,preview),icons.expand);
+    const picture=element('img');
+    picture.alt='';
+    preview.prepend(picture);
+    jobs.push(()=>{
+      if(!preview.isConnected)return;
+      try {picture.src=renderer.thumbnail(d.p);}
+      catch {preview.replaceChildren(element('span','','预览暂不可用')); preview.disabled=true;}
+    });
+    const info=heading(d);
+    const tones=element('p','selTones');
+    const names=element('span','selToneNames',d.colors.map(c=>c.title).join(' + '));
+    for (const m of d.colors) tones.append(swatch(m));
+    tones.append(names);
+    info.append(tones,element('p','selFinish',d.finish));
+    const actions=element('div','selActions');
+    const qty=element('div','selQuantity');
+    const minus=button('','减少 '+d.name+' 数量',()=>change(-1),icons.minus);
+    const value=element('span','');
+    const plus=button('','增加 '+d.name+' 数量',()=>change(1),icons.plus);
+    function update(){
+      value.textContent=d.qty+' '+d.unit;
+      minus.disabled=d.qty<=1;
+    }
+    function change(delta) {
+      const quantity=Math.max(1,d.qty+delta);
+      const next={...d.item,quantity};
+      if(persist(saved.map(x=>x===d.item?next:x))) {
+        d.qty=quantity; d.item=next;update();updateTotals();
+      } else status.textContent='数量未保存';
+    }
+    update();qty.append(minus,value,plus);
+    const more=element('div','selMore');
+    const remove=button('selRemove','移除',()=>{
+      if (!persist(saved.filter(x=>x!==d.item))) {status.textContent='移除失败';return;}
+      row.remove();
+      updateTotals();
+      if(!saved.length) showList();
+    });
+    remove.setAttribute('aria-label','移除 '+d.name);
+    more.append(button('selEdit','继续编辑',()=>edit(d)),remove);
+    actions.append(qty,more);
+    row.append(preview,info,actions);
+    return row;
+  }
+  function showList() {
+    back.hidden=true;
+    resetView.hidden=true;
+    list.classList.remove('showingPreview');
+    title.replaceChildren(document.createTextNode('我的选择'),element('small','','My Selection'));
+    list.replaceChildren();
+    updateTotals();
+    if(!saved.length) {
+      const empty=element('div','selEmpty');
+      empty.append(element('strong','','还没有选择造型'),element('p','','在编辑器里选好型号和配色，再点「加入我的选择」。'),
+        button('selEdit','返回编辑器',()=>dialog.close()));
+      list.append(empty);
+      return;
+    }
+    const jobs=[], token=++generation;
+    for (const item of saved.slice().reverse()) list.append(rowFor(selectionDetails(item),jobs));
+    let n=0;
+    function next(){
+      if(token!==generation || !dialog.open)return;
+      jobs[n++]();
+      if(n<jobs.length)requestAnimationFrame(next);
+      else renderer.release();
+    }
+    requestAnimationFrame(next);
+  }
+  function exportList() {
+    if (!saved.length) return;
+    try {
+      const rows=saved.slice().reverse().map(selectionDetails);
+      let missing=0;
+      for (const row of rows) {
+        try { row.image=renderer.thumbnail(row.p); }
+        catch { missing++; }
+      }
+      const workbook=makeSelectionWorkbook(rows);
+      const url=URL.createObjectURL(workbook);
+      const a=element('a');
+      const now=new Date();
+      const date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
+      a.href=url;a.download='Matter-holds_我的选择_'+date+'.xlsx';
+      dialog.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      status.textContent=missing?'有 '+missing+' 款缺少预览图，已导出明细':'已生成 Excel';
+    } catch(e) {
+      console.error('Selection export failed',e);
+      status.textContent='导出失败，请重试';
+    }
+  }
+  return {openList(){clearPreview();showList();requestAnimationFrame(()=>{if(!selected)list.scrollTop=0;});}};
+})();
+
 // Pencil studies use the same unmodified, single-piece presets as the editor.
 // Read A1h directly, so the mark never changes when the editor draft changes.
 function entryPyramidCorners() {
@@ -1463,6 +2156,7 @@ function setupEntryNav(page,dialog,syncMotion) {
     if (dialog.open) dialog.close();
     location.hash = 'editor';
   }
+  $('#homeEnter').onclick = () => enter({family:'triangular-pyramid'});
   nav.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -1511,8 +2205,7 @@ function setupEntryNav(page,dialog,syncMotion) {
     list.scrollTop = 0;
   };
 
-  // Use the same geometry and model controls as a manual selection. Browsing
-  // a panel or continuing via Explore leaves the current draft untouched.
+  // Explore selects the triangle family without resetting a previous triangle draft.
   return function followEntryLink(editor) {
     showMenu(false);
     if (dialog.open) dialog.close();
@@ -1533,6 +2226,30 @@ function setupEntryNav(page,dialog,syncMotion) {
     }
     $('#presetButtons [data-preset="'+target.model+'"]').click();
   };
+}
+
+// Keep the graphite texture but make the paper genuinely transparent. Some mobile
+// compositors isolate SVG layers, so a multiply blend can leave pale rectangles.
+function drawEntryLettering(page, sheet) {
+  for (const canvas of page.querySelectorAll('.entryInk')) {
+    const {width, height} = canvas;
+    const [x, y] = canvas.dataset.crop.split(',').map(Number);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+    const image = ctx.getImageData(0, 0, width, height);
+    const pixels = image.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const light = (pixels[i] + 2*pixels[i+1] + pixels[i+2]) / 4;
+      // The paper is 251–255. Leave headroom for JPEG noise around strokes.
+      pixels[i+3] = (248-light) * 255/220;
+      pixels[i] = 28;
+      pixels[i+1] = 32;
+      pixels[i+2] = 27;
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+  page.classList.add('hasInk');
 }
 
 function setupStudioHome() {
@@ -1563,30 +2280,29 @@ function setupStudioHome() {
     </dialog>
     <main class="entryMain">
       <div class="entryCopy">
-        <svg width="0" height="0" aria-hidden="true" focusable="false" class="entrySheet">
-          <defs><image id="entryLettering" href="matter-lettering.jpg" width="1536" height="1024"/></defs>
-        </svg>
+        <img id="entryLettering" src="matter-lettering.jpg" alt="" hidden>
         <div class="entrySignature">
           <button class="entrySpin" type="button" aria-label="Pause rotation">
             <canvas class="entryPyramid" width="480" height="480" aria-hidden="true"></canvas>
           </button>
           <h1>
           <span>Matter holds</span>
-          <svg viewBox="60 24 1436 342" aria-hidden="true"><use href="#entryLettering"/></svg>
+          <canvas class="entryInk" data-crop="60,24" width="1436" height="342" aria-hidden="true"></canvas>
           </h1>
         </div>
         <p class="entryDescription">
           <span>Choose and design your favorite volume.</span>
-          <svg viewBox="20 463 1506 148" aria-hidden="true"><use href="#entryLettering"/></svg>
+          <canvas class="entryInk" data-crop="20,463" width="1506" height="148" aria-hidden="true"></canvas>
         </p>
         <button type="button" id="homeEnter" class="entryButton">
           <span>Explore</span>
-          <svg viewBox="490 740 560 248" aria-hidden="true"><use href="#entryLettering"/></svg>
+          <canvas class="entryInk" data-crop="490,740" width="560" height="248" aria-hidden="true"></canvas>
         </button>
       </div>
     </main>
     <p class="entryCaption"><span>A1h · Triangular Pyramid</span></p>`;
-  page.querySelector('#entryLettering').addEventListener('load', () => page.classList.add('hasInk'), {once: true});
+  const sheet = page.querySelector('#entryLettering');
+  sheet.addEventListener('load', () => drawEntryLettering(page, sheet), {once: true});
   document.body.append(page);
 
   const editorHeader = document.querySelector('body>header');
@@ -1621,7 +2337,6 @@ function setupStudioHome() {
       draw();
     });
   }
-  $('#homeEnter').onclick = () => { location.hash = 'editor'; };
   window.addEventListener('hashchange', route);
   route();
 }
