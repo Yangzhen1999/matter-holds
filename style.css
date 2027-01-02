@@ -1205,11 +1205,7 @@ body.studioHomeRoute {
 #studioHome .entryPanel p { font-size: 14px; color: #656455; margin: 8px 0; }
 #studioHome .entryPanel .entryClose { font: 26px/1 'Segoe UI', sans-serif; width: 36px; height: 36px; }
 #studioHome .entryPanel small { display: block; color: #716d60; font-size: 12px; }
-#studioHome .entryFamilies, #studioHome .entryPalette {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 0 24px;
-}
+#studioHome .entryFamilies, #studioHome .entryPalette { display: grid; gap: 0 24px; }
 #studioHome .entryPanelBody button, #studioHome .entryPalette li {
   padding: 12px 4px;
   text-align: left;
@@ -1217,8 +1213,67 @@ body.studioHomeRoute {
   font: inherit;
 }
 #studioHome .entryPanelBody button:is(:hover,:focus-visible) { background: #ede9da !important; }
-#studioHome .entryFamilies button { padding-right: 27px; }
-#studioHome .entryFamilies button::after { content: "↗"; position:absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+#studioHome .entryPanel[open]:has(.entryFamilies) {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 94vw);
+  padding: clamp(14px, 2vw, 28px);
+  max-height: 90dvh;
+  overflow: hidden;
+}
+#studioHome .entryPanel:has(.entryFamilies) .entryPanelTop {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+#studioHome .entryPanelBody:has(.entryFamilies) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#studioHome .entryFamilies {
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 0 clamp(8px, 1.4vw, 20px);
+}
+#studioHome .entryFamilies button {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0 15px;
+  text-align: center;
+}
+#studioHome .entryFamilies button:focus-visible { outline-offset: -2px; }
+#studioHome .entryFamilies .entryStudy {
+  display: block;
+  flex: none;
+  width: 100%;
+  min-height: 0 !important;
+  height: auto !important;
+  aspect-ratio: 200/118;
+  background: transparent !important;
+  pointer-events: none;
+  transition: transform .2s ease;
+}
+#studioHome .entryFamilies strong {
+  display: grid;
+  align-content: center;
+  flex: 1 0 auto;
+  margin: 3px 0;
+  font: 600 clamp(16px, 1.35vw, 19px)/1.2 var(--entry-hand);
+  text-wrap: balance;
+}
+#studioHome .entryFamilies small { font-variant-numeric: tabular-nums; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  #studioHome .entryFamilies button:hover .entryStudy { transform: translateY(-3px) rotate(-2deg); }
+}
+@media (max-width: 899px) {
+  #studioHome .entryFamilies { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  #studioHome .entryFamilies { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #studioHome .entryFamilies strong { font-size: clamp(14px,4.25vw,17px); }
+  #studioHome .entryFamilies button { padding-block: 6px 10px; }
+}
 #studioHome .entryFilters > * {
   flex: 1;
   width: 0;
@@ -1271,8 +1326,6 @@ body.studioHomeRoute {
 }
 @media (max-width: 720px) {
   #studioHome .entryPalette { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 5px; }
-  #studioHome .entryFamilies { grid-template-columns: 1fr; }
-  #studioHome .entryFamilies button { padding-block: 8px; }
   #studioHome .entryPalette li, #studioHome .entryModels button span { font-size: 13px; }
   #studioHome .entryFilters { flex-direction: column; gap: 8px; }
   #studioHome .entryFilters > * { width: 100%; flex: none; }
